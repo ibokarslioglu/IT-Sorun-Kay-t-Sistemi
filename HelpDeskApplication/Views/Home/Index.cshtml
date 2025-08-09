@@ -1,0 +1,157 @@
+﻿@model HelpDeskApplication.ViewModels.DashboardViewModel
+@{
+    ViewData["Title"] = "Dashboard";
+}
+
+@if (User.Identity != null && User.Identity.IsAuthenticated)
+{
+    <div class="row mb-4">
+        <div class="col-12">
+            <h2>Welcome to the Help Desk System</h2>
+            <p class="lead">View your tickets and track their status here.</p>
+        </div>
+    </div>
+
+    <div class="row mb-4">
+        <div class="col-md-3">
+            <div class="card bg-primary text-white">
+                <div class="card-body">
+                    <h5 class="card-title">Total Tickets</h5>
+                    <p class="card-text display-4">@Model.TotalTickets</p>
+                </div>
+            </div>
+        </div>
+        <div class="col-md-3">
+            <div class="card bg-success text-white">
+                <div class="card-body">
+                    <h5 class="card-title">Open Tickets</h5>
+                    <p class="card-text display-4">@Model.OpenTickets</p>
+                </div>
+            </div>
+        </div>
+        <div class="col-md-3">
+            <div class="card bg-warning text-dark">
+                <div class="card-body">
+                    <h5 class="card-title">Awaiting Response</h5>
+                    <p class="card-text display-4">@Model.TicketsAwaitingResponse</p>
+                </div>
+            </div>
+        </div>
+        @if (User.IsInRole("Admin"))
+        {
+            <div class="col-md-3">
+                <div class="card bg-info text-white">
+                    <div class="card-body">
+                        <h5 class="card-title">Assigned to Me</h5>
+                        <p class="card-text display-4">@Model.AssignedToMe</p>
+                    </div>
+                </div>
+            </div>
+        }
+    </div>
+
+    <div class="row">
+        <div class="col-12">
+            <div class="card">
+                <div class="card-header d-flex justify-content-between align-items-center">
+                    <h5 class="mb-0">Recent Tickets</h5>
+                    <a asp-controller="Ticket" asp-action="Index" class="btn btn-sm btn-primary">View All</a>
+                </div>
+                <div class="card-body">
+                    @if (Model.RecentTickets.Any())
+                    {
+                        <div class="table-responsive">
+                            <table class="table table-hover">
+                                <thead>
+                                    <tr>
+                                        <th>ID</th>
+                                        <th>Title</th>
+                                        <th>Status</th>
+                                        <th>Priority</th>
+                                        <th>Created</th>
+                                        <th></th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    @foreach (var ticket in Model.RecentTickets)
+                                    {
+                                        <tr>
+                                            <td>#@ticket.Id</td>
+                                            <td>@ticket.Title</td>
+                                            <td>
+                                                <span class="badge @GetStatusBadgeClass(ticket.Status)">
+                                                    @ticket.Status
+                                                </span>
+                                            </td>
+                                            <td>
+                                                <span class="badge @GetPriorityBadgeClass(ticket.Priority)">
+                                                    @ticket.Priority
+                                                </span>
+                                            </td>
+                                            <td>@ticket.CreatedAt.ToString("dd/MM/yyyy HH:mm")</td>
+                                            <td>
+                                                <a asp-controller="Ticket" asp-action="Details" asp-route-id="@ticket.Id" class="btn btn-sm btn-outline-primary">
+                                                    <i class="bi bi-eye"></i> View
+                                                </a>
+                                            </td>
+                                        </tr>
+                                    }
+                                </tbody>
+                            </table>
+                        </div>
+                    }
+                    else
+                    {
+                        <p class="text-center my-4">No tickets found. <a asp-controller="Ticket" asp-action="Create">Create a new ticket</a>.</p>
+                    }
+                </div>
+            </div>
+        </div>
+    </div>
+}
+else
+{
+    <div class="px-4 py-5 my-5 text-center">
+        <h1 class="display-5 fw-bold">Help Desk Support System</h1>
+        <div class="col-lg-6 mx-auto">
+            <p class="lead mb-4">
+                Welcome to our Help Desk system. Submit and track support tickets, get help from our support team, and find solutions to your problems.
+            </p>
+            <div class="d-grid gap-2 d-sm-flex justify-content-sm-center">
+                <a asp-controller="Account" asp-action="Login" class="btn btn-primary btn-lg px-4 gap-3">
+                    <i class="bi bi-box-arrow-in-right"></i> Log In
+                </a>
+                <a asp-controller="Account" asp-action="Register" class="btn btn-outline-secondary btn-lg px-4">
+                    <i class="bi bi-person-plus"></i> Register
+                </a>
+            </div>
+        </div>
+    </div>
+}
+
+@functions {
+    string GetStatusBadgeClass(HelpDeskApplication.Models.TicketStatus status)
+    {
+        return status switch
+        {
+            HelpDeskApplication.Models.TicketStatus.New => "bg-info",
+            HelpDeskApplication.Models.TicketStatus.InProgress => "bg-primary",
+            HelpDeskApplication.Models.TicketStatus.OnHold => "bg-warning",
+            HelpDeskApplication.Models.TicketStatus.Resolved => "bg-success",
+            HelpDeskApplication.Models.TicketStatus.Closed => "bg-secondary",
+            _ => "bg-secondary"
+        };
+    }
+
+    string GetPriorityBadgeClass(HelpDeskApplication.Models.TicketPriority priority)
+    {
+        return priority switch
+        {
+            HelpDeskApplication.Models.TicketPriority.Low => "bg-success",
+            HelpDeskApplication.Models.TicketPriority.Medium => "bg-info",
+            HelpDeskApplication.Models.TicketPriority.High => "bg-warning",
+            HelpDeskApplication.Models.TicketPriority.Critical => "bg-danger",
+            _ => "bg-secondary"
+        };
+    }
+}

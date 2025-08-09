@@ -1,0 +1,249 @@
+@model HelpDeskApplication.ViewModels.TicketDetailsViewModel
+@using Microsoft.AspNetCore.Identity
+@using HelpDeskApplication.Models
+@inject UserManager<ApplicationUser> UserManager
+
+@{
+    ViewData["Title"] = "Ticket Details";
+}
+
+@if (TempData["ErrorMessage"] != null)
+{
+    <div class="alert alert-danger alert-dismissible fade show" role="alert">
+        <strong>Error!</strong> @TempData["ErrorMessage"]
+        <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
+    </div>
+}
+
+@if (TempData["SuccessMessage"] != null)
+{
+    <div class="alert alert-success alert-dismissible fade show" role="alert">
+        <strong>Success!</strong> @TempData["SuccessMessage"]
+        <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
+    </div>
+}
+
+<div class="mb-4">
+    <a asp-action="Index" class="btn btn-outline-secondary">
+        <i class="bi bi-arrow-left"></i> Back to List
+    </a>
+    @if (User.IsInRole("Admin"))
+    {
+        <a asp-action="Edit" asp-route-id="@Model?.Ticket?.Id" class="btn btn-outline-primary ms-2">
+            <i class="bi bi-pencil"></i> Edit Ticket
+        </a>
+        
+        @if (Model?.Ticket?.Status != TicketStatus.Resolved && Model?.Ticket?.Status != TicketStatus.Closed)
+        {
+            <form asp-controller="Ticket" asp-action="MarkAsResolvedAndClose" asp-route-id="@Model.Ticket.Id" method="post" class="d-inline">
+                <button type="submit" class="btn btn-outline-success ms-2" onclick="return confirm('This ticket will be marked as resolved and closed. Are you sure?')">
+                    <i class="bi bi-check-circle"></i> Resolve and Close
+                </button>
+            </form>
+        }
+    }
+    @if (User.IsInRole("Admin"))
+    {
+        <a asp-action="Delete" asp-route-id="@Model.Ticket.Id" class="btn btn-outline-danger ms-2">
+            <i class="bi bi-trash"></i> Delete
+        </a>
+    }
+</div>
+
+<div class="row">
+    <div class="col-md-8">
+        <!-- Ticket Information -->
+        <div class="card mb-4">
+            <div class="card-header d-flex justify-content-between align-items-center">
+                <h5 class="mb-0">
+                    <span class="badge @GetStatusBadgeClass(Model.Ticket.Status) me-2">@Model.Ticket.Status</span>
+                    Ticket #@Model.Ticket.Id
+                </h5>
+                <span class="badge @GetPriorityBadgeClass(Model.Ticket.Priority)">@Model.Ticket.Priority</span>
+            </div>
+            <div class="card-body">
+                <h4 class="card-title">@Model?.Ticket?.Title</h4>
+                <div class="card-text mb-4 ticket-description">
+                    @Model?.Ticket?.Description
+                </div>
+                
+                <div class="d-flex justify-content-between small text-muted mt-4">
+                    <div>
+                        <i class="bi bi-calendar"></i> Created: @(Model?.Ticket?.CreatedAt.ToString("dd/MM/yyyy HH:mm") ?? "N/A")
+                        @if (Model?.Ticket?.UpdatedAt.HasValue == true)
+                        {
+                            <span class="ms-3">
+                                <i class="bi bi-pencil"></i> Updated: @Model.Ticket.UpdatedAt.Value.ToString("dd/MM/yyyy HH:mm")
+                            </span>
+                        }
+                    </div>
+                    <div>
+                        <i class="bi bi-person"></i> By: @(Model?.Ticket?.User?.FirstName ?? "") @(Model?.Ticket?.User?.LastName ?? "")
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Comments Section -->
+        <div class="card mb-4">
+            <div class="card-header">
+                <h5 class="mb-0">
+                    <i class="bi bi-chat-left-text"></i> Comments (@(Model?.Ticket?.Comments?.Count ?? 0))
+                </h5>
+            </div>
+            <div class="card-body">
+                @if (Model?.Ticket?.Comments != null && Model.Ticket.Comments.Any())
+                {
+                    <div class="comments-list">
+                        @foreach (var comment in Model.Ticket.Comments.OrderByDescending(c => c.CreatedAt))
+                        {
+                            bool isNotification = comment.Content != null && comment.Content.StartsWith("@");
+                            <div class="comment mb-3 p-3 border rounded @(isNotification ? "border-warning bg-light-warning" : comment.UserId == Model.Ticket.UserId ? "border-info bg-light" : "border-primary bg-light")">
+                                <div class="d-flex justify-content-between mb-2">
+                                    <div>
+                                        <strong>@(comment.User?.FirstName ?? "") @(comment.User?.LastName ?? "")</strong>
+                                        @if (comment.UserId == Model.Ticket.UserId)
+                                        {
+                                            <span class="badge bg-info text-white ms-2">Requester</span>
+                                        }
+                                        @if (comment.User != null && comment.User.Email == "admin@helpdesk.com")
+                                        {
+                                            <span class="badge bg-danger text-white ms-2">Admin</span>
+                                        }
+                                        @if (isNotification)
+                                        {
+                                            <span class="badge bg-warning text-dark ms-2">Notification</span>
+                                        }
+                                    </div>
+                                    <small class="text-muted">@comment.CreatedAt.ToString("dd/MM/yyyy HH:mm")</small>
+                                </div>
+                                <div class="comment-content @(isNotification ? "fw-bold" : "")">
+                                    @if (isNotification)
+                                    {
+                                        <i class="bi bi-bell me-1"></i>
+                                    }
+                                    @comment.Content
+                                </div>
+                            </div>
+                        }
+                    </div>
+                }
+                else
+                {
+                    <p class="text-center text-muted my-4">No comments yet.</p>
+                }
+                
+                <!-- Add Comment Form -->
+                <form asp-controller="Ticket" asp-action="AddComment" method="post" class="mt-4">
+                    <input type="hidden" name="TicketId" value="@Model?.Ticket?.Id" />
+                    
+                    <div class="mb-3">
+                        <label for="Content" class="form-label">Add a Comment</label>
+                        <textarea name="Content" id="Content" class="form-control" rows="3" placeholder="Type your comment here..."></textarea>
+                        <span class="text-danger field-validation-valid" data-valmsg-for="Content" data-valmsg-replace="true"></span>
+                    </div>
+                    
+                    <div class="text-end">
+                        <button type="submit" class="btn btn-primary">
+                            <i class="bi bi-send"></i> Post Comment
+                        </button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+    
+    <div class="col-md-4">
+        <!-- Ticket Information Sidebar -->
+        <div class="card mb-4">
+            <div class="card-header">
+                <h5 class="mb-0">Ticket Information</h5>
+            </div>
+            <div class="card-body">
+                <ul class="list-group list-group-flush">
+                    <li class="list-group-item d-flex justify-content-between align-items-center">
+                        <span>Status</span>
+                        <span class="badge @GetStatusBadgeClass(Model.Ticket.Status)">@Model.Ticket.Status</span>
+                    </li>
+                    <li class="list-group-item d-flex justify-content-between align-items-center">
+                        <span>Priority</span>
+                        <span class="badge @GetPriorityBadgeClass(Model.Ticket.Priority)">@Model.Ticket.Priority</span>
+                    </li>
+                    <li class="list-group-item d-flex justify-content-between align-items-center">
+                        <span>Created</span>
+                        <span>@Model.Ticket.CreatedAt.ToString("dd/MM/yyyy")</span>
+                    </li>
+                    @if (Model.Ticket.ClosedAt.HasValue)
+                    {
+                        <li class="list-group-item d-flex justify-content-between align-items-center">
+                            <span>Closed</span>
+                            <span>@Model.Ticket.ClosedAt.Value.ToString("dd/MM/yyyy")</span>
+                        </li>
+                    }
+                </ul>
+            </div>
+        </div>
+        
+        <!-- User Information Sidebar -->
+        <div class="card mb-4">
+            <div class="card-header">
+                <h5 class="mb-0">User Information</h5>
+            </div>
+            <div class="card-body">
+                <div class="mb-3">
+                    <h6>Requester:</h6>
+                    <p class="mb-1">@Model.Ticket.User.FirstName @Model.Ticket.User.LastName</p>
+                    <p class="mb-1"><a href="mailto:@Model.Ticket.User.Email">@Model.Ticket.User.Email</a></p>
+                    @if (!string.IsNullOrEmpty(Model.Ticket.User.Department))
+                    {
+                        <p class="mb-0">Department: @Model.Ticket.User.Department</p>
+                    }
+                </div>
+                
+                <div>
+                    <h6>Assigned To:</h6>
+                    @if (Model.Ticket.AssignedTo != null)
+                    {
+                        <p class="mb-1">@Model.Ticket.AssignedTo.FirstName @Model.Ticket.AssignedTo.LastName</p>
+                        <p class="mb-0"><a href="mailto:@Model.Ticket.AssignedTo.Email">@Model.Ticket.AssignedTo.Email</a></p>
+                    }
+                    else
+                    {
+                        <p class="text-muted">Not assigned</p>
+                    }
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+    <partial name="_ValidationScriptsPartial" />
+}
+
+@functions {
+    string GetStatusBadgeClass(HelpDeskApplication.Models.TicketStatus status)
+    {
+        return status switch
+        {
+            HelpDeskApplication.Models.TicketStatus.New => "bg-info",
+            HelpDeskApplication.Models.TicketStatus.InProgress => "bg-primary",
+            HelpDeskApplication.Models.TicketStatus.OnHold => "bg-warning",
+            HelpDeskApplication.Models.TicketStatus.Resolved => "bg-success",
+            HelpDeskApplication.Models.TicketStatus.Closed => "bg-secondary",
+            _ => "bg-secondary"
+        };
+    }
+
+    string GetPriorityBadgeClass(HelpDeskApplication.Models.TicketPriority priority)
+    {
+        return priority switch
+        {
+            HelpDeskApplication.Models.TicketPriority.Low => "bg-success",
+            HelpDeskApplication.Models.TicketPriority.Medium => "bg-info",
+            HelpDeskApplication.Models.TicketPriority.High => "bg-warning",
+            HelpDeskApplication.Models.TicketPriority.Critical => "bg-danger",
+            _ => "bg-secondary"
+        };
+    }
+} 
